@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Focus Flow · 专注小站</title>
+<meta name="description" content="一个极简的专注计时器：番茄钟 + 今日待办，帮你把想法变成作品。">
+<style>
+  :root{
+    --bg:#0b0620; --card:rgba(255,255,255,.06); --border:rgba(255,255,255,.12);
+    --text:#f2efff; --muted:#a79fd1; --purple:#8a2be2; --blue:#1e90ff; --teal:#2ee6a8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:radial-gradient(1000px 600px at 85% -10%,rgba(46,230,168,.18),transparent 60%),
+               radial-gradient(900px 700px at -10% 110%,rgba(138,43,226,.35),transparent 60%),
+               linear-gradient(160deg,#0b0620,#160b3d 55%,#062b33);
+    color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;
+    padding:40px 16px 56px;
+  }
+  header{text-align:center;margin-bottom:28px}
+  header h1{font-size:2.2rem;letter-spacing:.5px}
+  header p{color:var(--muted);margin-top:8px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;width:100%;max-width:880px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:28px;backdrop-filter:blur(8px)}
+  .card h2{font-size:1.05rem;margin-bottom:18px;color:var(--muted);font-weight:600;letter-spacing:1px}
+  .timer{text-align:center}
+  .ring{position:relative;width:220px;height:220px;margin:0 auto 8px}
+  .ring svg{transform:rotate(-90deg)}
+  .ring .track{fill:none;stroke:rgba(255,255,255,.1);stroke-width:10}
+  .ring .bar{fill:none;stroke:url(#grad);stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .5s linear}
+  .time{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .time b{font-size:3rem;font-variant-numeric:tabular-nums}
+  .time span{color:var(--muted);font-size:.9rem;margin-top:4px}
+  .modes,.controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  button{
+    border:1px solid var(--border);background:rgba(255,255,255,.05);color:var(--text);
+    padding:9px 18px;border-radius:999px;cursor:pointer;font-size:.95rem;transition:.2s;
+  }
+  button:hover{background:rgba(255,255,255,.12)}
+  button.active{background:linear-gradient(90deg,var(--purple),var(--blue));border-color:transparent}
+  button.primary{background:linear-gradient(90deg,var(--purple),var(--blue));border-color:transparent;padding:11px 34px;font-size:1.05rem}
+  .stats{margin-top:18px;color:var(--muted);font-size:.92rem}
+  .stats b{color:var(--teal)}
+  form{display:flex;gap:10px}
+  input[type=text]{
+    flex:1;background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:12px;
+    color:var(--text);padding:11px 14px;font-size:1rem;outline:none;min-width:0;
+  }
+  input[type=text]:focus{border-color:var(--blue)}
+  ul{list-style:none;margin-top:16px;display:flex;flex-direction:column;gap:8px}
+  li{
+    display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.04);
+    border:1px solid var(--border);border-radius:12px;padding:10px 14px;
+  }
+  li span{flex:1;word-break:break-word}
+  li.done span{text-decoration:line-through;color:var(--muted)}
+  li button{padding:2px 10px;border:none;background:none;color:var(--muted);font-size:1rem}
+  li button:hover{color:#ff7b9c;background:none}
+  .empty{color:var(--muted);text-align:center;padding:18px 0 6px;font-size:.95rem}
+  .quote{max-width:880px;width:100%;text-align:center;margin-top:20px}
+  .quote p{font-size:1.15rem;line-height:1.7}
+  .quote small{color:var(--muted)}
+  footer{margin-top:32px;color:var(--muted);font-size:.88rem;text-align:center}
+  footer a{color:var(--teal);text-decoration:none}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌊 Focus Flow</h1>
+  <p>专注小站 · 把想法变成作品，一次专注 25 分钟</p>
+</header>
+
+<main class="grid">
+  <section class="card timer">
+    <h2>⏱️ 番茄钟</h2>
+    <div class="ring">
+      <svg width="220" height="220" viewBox="0 0 220 220">
+        <defs>
+          <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#8a2be2"/>
+            <stop offset="55%" stop-color="#1e90ff"/>
+            <stop offset="100%" stop-color="#2ee6a8"/>
+          </linearGradient>
+        </defs>
+        <circle class="track" cx="110" cy="110" r="100"></circle>
+        <circle class="bar" id="bar" cx="110" cy="110" r="100"></circle>
+      </svg>
+      <div class="time"><b id="clock">25:00</b><span id="phase">准备专注</span></div>
+    </div>
+    <div class="modes">
+      <button data-min="25" class="active">专注 25</button>
+      <button data-min="5">休息 5</button>
+      <button data-min="50">深度 50</button>
+    </div>
+    <div class="controls">
+      <button class="primary" id="toggle">▶ 开始</button>
+      <button id="reset">↺ 重置</button>
+    </div>
+    <p class="stats">今天已完成 <b id="doneCount">0</b> 个番茄 🍅</p>
+  </section>
+
+  <section class="card">
+    <h2>📝 今日待办</h2>
+    <form id="addForm">
+      <input type="text" id="taskInput" placeholder="写下接下来要做的一件事…" maxlength="80" autocomplete="off">
+      <button class="primary" type="submit" style="padding:11px 20px">添加</button>
+    </form>
+    <ul id="taskList"></ul>
+    <p class="empty" id="emptyTip">还没有待办，先写下第一件小事吧 🌱</p>
+  </section>
+</main>
+
+<section class="card quote">
+  <p id="quoteText"></p>
+  <small id="quoteFrom"></small>
+</section>
+
+<footer>
+  Made with 💜 by <a href="https://github.com/shangshangyi81-collab">shangyi</a> · Stay curious. Keep building.
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const CIRC = 2 * Math.PI * 100;
+const bar = $("bar");
+bar.style.strokeDasharray = CIRC;
+
+let total = 25 * 60, left = total, timer = null, mode = 25;
+
+function render(){
+  const m = String(Math.floor(left / 60)).padStart(2, "0");
+  const s = String(left % 60).padStart(2, "0");
+  $("clock").textContent = m + ":" + s;
+  bar.style.strokeDashoffset = CIRC * (1 - left / total);
+  document.title = m + ":" + s + " · Focus Flow";
+}
+function setMode(min, btn){
+  stop(); mode = min; total = left = min * 60;
+  document.querySelectorAll(".modes button").forEach(b => b.classList.toggle("active", b === btn));
+  $("phase").textContent = min === 5 ? "放松一下" : "准备专注";
+  render();
+}
+function stop(){
+  clearInterval(timer); timer = null;
+  $("toggle").textContent = "▶ 开始";
+}
+function finish(){
+  stop();
+  $("phase").textContent = "完成啦，休息一下 🎉";
+  if (mode !== 5){
+    const key = "focusflow-" + new Date().toDateString();
+    const n = Number(localStorage.getItem(key) || 0) + 1;
+    localStorage.setItem(key, n);
+    $("doneCount").textContent = n;
+  }
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [660, 880].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(.15, ctx.currentTime + i * .25);
+      g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + i * .25 + .4);
+      o.start(ctx.currentTime + i * .25); o.stop(ctx.currentTime + i * .25 + .45);
+    });
+  }catch(e){}
+}
+$("toggle").addEventListener("click", () => {
+  if (timer){ stop(); $("phase").textContent = "已暂停"; return; }
+  if (left <= 0) left = total;
+  $("phase").textContent = mode === 5 ? "休息中 ☕" : "专注中 🔥";
+  $("toggle").textContent = "⏸ 暂停";
+  timer = setInterval(() => { left--; render(); if (left <= 0) finish(); }, 1000);
+});
+$("reset").addEventListener("click", () => { stop(); left = total; $("phase").textContent = "准备专注"; render(); });
+document.querySelectorAll(".modes button").forEach(b =>
+  b.addEventListener("click", () => setMode(Number(b.dataset.min), b)));
+$("doneCount").textContent = localStorage.getItem("focusflow-" + new Date().toDateString()) || 0;
+render();
+
+/* ---- 今日待办（保存在浏览器本地） ---- */
+let tasks = JSON.parse(localStorage.getItem("focusflow-tasks") || "[]");
+function saveTasks(){ localStorage.setItem("focusflow-tasks", JSON.stringify(tasks)); }
+function renderTasks(){
+  const ul = $("taskList"); ul.innerHTML = "";
+  $("emptyTip").style.display = tasks.length ? "none" : "block";
+  tasks.forEach((t, i) => {
+    const li = document.createElement("li");
+    if (t.done) li.className = "done";
+    const box = document.createElement("input");
+    box.type = "checkbox"; box.checked = t.done;
+    box.addEventListener("change", () => { t.done = box.checked; saveTasks(); renderTasks(); });
+    const span = document.createElement("span"); span.textContent = t.text;
+    const del = document.createElement("button"); del.textContent = "✕"; del.title = "删除";
+    del.addEventListener("click", () => { tasks.splice(i, 1); saveTasks(); renderTasks(); });
+    li.append(box, span, del); ul.appendChild(li);
+  });
+}
+$("addForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const text = $("taskInput").value.trim();
+  if (!text) return;
+  tasks.push({ text, done: false });
+  $("taskInput").value = ""; saveTasks(); renderTasks();
+});
+renderTasks();
+
+/* ---- 每日一句 ---- */
+const QUOTES = [
+  ["Stay curious. Keep building.", "shangyi 的座右铭"],
+  ["完成比完美更重要。", "Sheryl Sandberg"],
+  ["种一棵树最好的时间是十年前，其次是现在。", "谚语"],
+  ["你不需要很厉害才能开始，但你需要开始才能变得厉害。", "Zig Ziglar"],
+  ["把大目标拆成今天能做完的一小步。", "Focus Flow"],
+  ["专注，是这个时代最稀缺的能力。", "Focus Flow"],
+  ["慢慢来，比较快。", "谚语"]
+];
+const day = Math.floor(Date.now() / 86400000);
+const [q, from] = QUOTES[day % QUOTES.length];
+$("quoteText").textContent = "“" + q + "”";
+$("quoteFrom").textContent = "— " + from;
+</script>
+</body>
+</html>
